@@ -1,3 +1,5 @@
+<img src=".claude-plugin/icon.png" alt="Long Way Down icon: a pixel-art villain falling past a lit office tower at night" width="160" align="right">
+
 # Long Way Down
 
 An NES-style Christmas-night backdrop for the Claude Code desktop app. A villain
