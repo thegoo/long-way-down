@@ -1,0 +1,13 @@
+{
+  "name": "long-way-down",
+  "owner": {
+    "name": "thegoo"
+  },
+  "description": "An NES-style Christmas-night backdrop mod for the Claude Code desktop app.",
+  "plugins": [
+    {
+      "name": "long-way-down",
+      "source": "./"
+    }
+  ]
+}

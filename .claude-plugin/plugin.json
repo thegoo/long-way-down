@@ -1,0 +1,10 @@
+{
+  "name": "long-way-down",
+  "version": "0.1.0",
+  "description": "Long Way Down: an NES-style Christmas-night tower backdrop where an original villain falls as your context window fills, plus /yippee",
+  "types": "./types/index.d.ts",
+  "license": "MIT",
+  "author": {
+    "name": "thegoo"
+  }
+}
