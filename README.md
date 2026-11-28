@@ -42,6 +42,10 @@ backdrop.
   snow, a few steps from a beat cop who is on his radio and working through a
   snack cake.
 - **Click to smash.** Click any office window on the tower to smash it.
+- **Merge and the doors blow.** When Claude merges (a `git merge` or
+  `gh pr merge` that succeeds, or a GitHub connector's merge tool), or you say
+  it merged in a short message like "merged" or "PR is merged", the lobby doors
+  explode. They stay blown out, smoking, until `/yippee reset`.
 - **The helicopter.** Hovering over the left side of the chat area. Move the
   pointer over it and it spins.
 - **The city.** A party on the top floor, parallax skyline, falling snow, and a
@@ -53,7 +57,8 @@ backdrop.
 | --- | --- |
 | `/yippee` | Shows how full the context window is |
 | `/yippee demo` | Plays the whole fall in 20 seconds; he stays down when he lands |
-| `/yippee reset` | Stands him back up at your real context fill |
+| `/yippee boom` | Blows the lobby doors out, no merge needed |
+| `/yippee reset` | Stands him back up at your real context fill and rebuilds the doors |
 
 ## The NES rules it keeps
 
@@ -64,6 +69,8 @@ The art is drawn to the hardware's limits and checked by `review/render.ts`:
 - one universal background color and four 3-color background palettes, one
   palette per 16x16 area, at every parallax offset
 - under 256 unique 8x8 background tiles
+- the door blast drawn in the tower's own background colors, as NES games
+  swapped background tiles for explosions, and checked at every frame
 - sprites built from 8x8 tiles, each with at most 3 colors plus transparent,
   across the hardware's four sprite palettes; upside-down frames use the NES's
   hardware flips

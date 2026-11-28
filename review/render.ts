@@ -52,6 +52,18 @@ const checkAreas = (f: Frame, label: string) => {
 checkAreas(composite, 'background')
 for (const [s1, s2] of [[37, 91], [128, 200], [211, 17]]) checkAreas(bg.compose(layers, [0, s1, s2, 0, 0]), `parallax ${s1}/${s2}`)
 
+// The blast and the blown doors sit on the background too: every frame of it,
+// over the scene, must keep each 16x16 area within its palette.
+import { blastFrame, blownDoors, BLAST_FRAMES } from '../hooks/art/blast'
+const blown = bg.compose([...layers, blownDoors()])
+checkAreas(blown, 'blown doors')
+writePng(`${out}bg-blown-doors.png`, blown, NES, 4)
+for (let k = 0; k < BLAST_FRAMES; k++) {
+  const withBlast = bg.compose([...layers, blownDoors(), blastFrame(k)])
+  checkAreas(withBlast, `blast frame ${k + 1}`)
+  writePng(`${out}blast-${k + 1}.png`, withBlast, NES, 4)
+}
+
 const tiles = new Set<string>()
 for (let ty = 0; ty < 30; ty++)
   for (let tx = 0; tx < 32; tx++) {

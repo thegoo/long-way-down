@@ -1,8 +1,10 @@
 import { atom, read, update } from 'claude-code'
-import type { Register, SessionContextUsage, ThemeSetArgs, Timer } from 'claude-code'
+import type { EngineInterface, Register, SessionContextUsage, ThemeSetArgs, Timer } from 'claude-code'
 
-import type { Demo, Fill } from '../types'
+import type { Boom, Demo, Fill } from '../types'
+import { BLAST_SECONDS } from './art/blast'
 import { buildScene, sceneKey } from './art/svg'
+import { isMergeCommand, isMergeConfirmation, isMergeTool } from './merge'
 import { makeColors } from './make-colors.js'
 
 const SCENE = 'long-way-down'
@@ -16,6 +18,24 @@ const fill = atom(
 const demo = atom({ plugin: 'long-way-down', key: 'demo' } as const, { isRunning: false, percent: 0, isLanded: false } as Demo, {
   shape: 'demo-2',
 })
+
+const boom = atom(
+  { plugin: 'long-way-down', key: 'boom' } as const,
+  { id: 0, at: 0, isBlown: false, settledId: 0 } as Boom,
+  { shape: 'boom-1' },
+)
+
+// A merge blows the lobby doors out: the blast plays once, then the doors stay
+// blown until /yippee reset. Once the blast has played, a write marks it
+// settled, which redraws the scene without it.
+const blast = async ($: EngineInterface) => {
+  const now = await $.clock.now()
+  const b = await update($, boom, v => ({ id: v.id + 1, at: now, isBlown: true, settledId: v.settledId }))
+  $.ui.toast('Merged. The lobby doors did not make it.')
+  $.clock.after(BLAST_SECONDS * 1000 + 300, () => {
+    void update($, boom, v => (v.id === b.id ? { ...v, settledId: b.id } : v))
+  })
+}
 
 // The demo: the whole fall in DEMO_MS; then he lies on the street until
 // `/yippee reset`. Ticks are frequent enough for whole-pixel steps of the fall.
@@ -72,9 +92,11 @@ export const register: Register = on => {
     // A reload or new session drops any timer, so no demo can still be running;
     // a landing from the demo stays.
     await update($, demo, d => ({ isRunning: false, percent: 0, isLanded: d?.isLanded ?? false }))
+    // A blast cut off by a reload doesn't replay; blown doors stay blown.
+    await update($, boom, v => ({ ...v, settledId: v.id }))
     await $.command.register({
       name: 'yippee',
-      description: 'Show how full the context window is; /yippee demo plays the fall, /yippee reset stands him back up',
+      description: 'Show how full the context window is; /yippee demo plays the fall, /yippee boom blows the doors, /yippee reset puts it all back',
     })
 
     const set = await $.theme.set(LOOK)
@@ -95,8 +117,14 @@ export const register: Register = on => {
       demoTimer?.cancel()
       demoTimer = undefined
       await update($, demo, () => ({ isRunning: false, percent: 0, isLanded: false }))
+      await update($, boom, v => ({ ...v, isBlown: false, settledId: v.id }))
 
-      return { text: 'Back on his feet, at your real context fill.' }
+      return { text: 'Back on his feet, at your real context fill, and the lobby doors are rebuilt.' }
+    }
+    if (arg === 'boom') {
+      await blast($)
+
+      return { text: 'Boom.' }
     }
     if (arg === 'demo') {
       if (demoTimer !== undefined) {
@@ -132,6 +160,31 @@ export const register: Register = on => {
     return { text: `Context window: ${f.percent}% full (${f.tokens.toLocaleString()} of ${f.window.toLocaleString()} tokens).` }
   })
 
+  // Claude merging: a git merge or gh pr merge that succeeded (and wasn't
+  // already up to date), or a connector's merge tool that answered without error.
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const ran = await next(e)
+    if (ran.deny === undefined && ran.isError !== true && isMergeCommand(e.command)) {
+      const out = ran.result?.stdout ?? ''
+      if (!/already up to date/i.test(out)) void blast($)
+    }
+
+    return ran
+  })
+  on('tool.call', async ($, e, next) => {
+    const ran = await next(e)
+    if (isMergeTool(e.tool) && ran.deny === undefined && ran.isError !== true) void blast($)
+
+    return ran
+  })
+
+  // You saying it merged.
+  on('prompt.submit', async ($, e, next) => {
+    if (isMergeConfirmation(e.text)) void blast($)
+
+    return next(e)
+  })
+
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
     if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
     if (e.props.scene !== SCENE) return next(e)
@@ -141,11 +194,14 @@ export const register: Register = on => {
     const d = await read($, demo)
     const percent = d.isRunning ? d.percent : d.isLanded ? 100 : f.percent
     const isLanded = !d.isRunning && (d.isLanded || f.percent >= LANDED_AT)
-    const key = sceneKey(percent, isLanded)
-    if (last?.key !== key) {
+    const b = await read($, boom)
+    const now = await $.clock.now()
+    const blastElapsed = b.id > b.settledId ? (now - b.at) / 1000 : undefined
+    const doorsKey = !b.isBlown ? 'intact' : blastElapsed === undefined ? 'blown' : `blast-${b.id}`
+    const key = sceneKey(percent, isLanded, doorsKey)
+    if (last?.key !== key || blastElapsed !== undefined) {
       // Seconds on the clock keep the scene's own animations in phase across redraws.
-      const t = (await $.clock.now()) / 1000
-      last = { key, source: buildScene(percent, t, isLanded) }
+      last = { key, source: buildScene(percent, now / 1000, isLanded, { isBlown: b.isBlown, blastElapsed }) }
     }
 
     // The shader over the scene: click-to-smash windows and the helicopter.
