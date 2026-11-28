@@ -7,7 +7,9 @@ in a sharp suit falls from the top of an office tower, and how far he has fallen
 tracks how full your context window is: near empty, he has just let go of the
 ledge; near full, he is about to hit the street.
 
-![The scene at 40% context](review/png/mock-fill-40.png)
+![The backdrop at 70% context: the villain falls past the lit tower toward the street, where a beat cop stands by the plaza tree](docs/backdrop.png)
+
+*The backdrop at 70% context, rendered at 1280×800. The helicopter and smashed windows are drawn live by a shader in the app, so they don't appear in this still.*
 
 ## Install
 
