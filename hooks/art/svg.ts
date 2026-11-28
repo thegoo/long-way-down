@@ -6,6 +6,7 @@ import { spriteFrame } from './pixels'
 import type { Frame } from './pixels'
 import { DAZE, LANDED, OFFICER, SNOW, VILLAIN_FRAMES } from './sprites'
 import * as bg from './background'
+import { BLAST_FRAMES, BLAST_SECONDS, blastFrame, blownDoors, SOOT } from './blast'
 
 const hex = (i: number) => `#${NES[i] ?? '000000'}`
 
@@ -56,7 +57,7 @@ const hash = (a: number, b: number) => {
 
 // How far past the 256x240 frame the scene runs, left and up, so a window of
 // any shape shows the whole frame (fitted, never cropped) with city around it.
-const EXTRA = 768
+const EXTRA = 512 // covers windows up to 3.2:1, ultrawides included
 // Copies of a 256-wide layer from the left edge of the extra space onward.
 const tiled = (paths: string, from: number, to: number, dy = 0) => {
   const out: string[] = []
@@ -109,6 +110,27 @@ const villainFrames = VILLAIN_FRAMES.map(s => framePaths(spriteFrame(s)))
 const landedPaths = framePaths(spriteFrame(LANDED))
 const dazePaths = DAZE.map(s => framePaths(spriteFrame(s)))
 const officerPaths = OFFICER.map(s => framePaths(spriteFrame(s)))
+const blownPaths = framePaths(blownDoors())
+const blastPaths = Array.from({ length: BLAST_FRAMES }, (_, k) => framePaths(blastFrame(k)))
+
+// What the lobby doors show: intact, blown out, or blown out with the blast
+// playing (`blastElapsed` seconds in, so a redraw mid-blast carries on).
+export type Doors = { isBlown: boolean; blastElapsed?: number }
+
+const doorsLayer = (doors: Doors, t: number): string => {
+  if (!doors.isBlown) return ''
+  const soot = SOOT.map(
+    p => `<path class="soot" style="animation-delay:-${((p.delay + t) % 6).toFixed(2)}s" fill="#000000" d="M${p.x} ${p.y}h2v2h-2z"/>`,
+  ).join('')
+  const e = doors.blastElapsed
+  const blast =
+    e === undefined
+      ? ''
+      : blastPaths
+          .map((paths, k) => `<g class="bx" style="animation-delay:${(k * (BLAST_SECONDS / BLAST_FRAMES) - e).toFixed(2)}s">${paths}</g>`)
+          .join('')
+  return blownPaths + soot + blast
+}
 
 // The officer stands in the snowbank left of the plaza tree, feet in the snow.
 export const OFFICER_AT = { x: 94, y: bg.STREET - 14 } // feet in the snow, left of the tree
@@ -130,13 +152,12 @@ export const villainAt = (fill: number) => {
 
 // The scene for a fill, and the key that says whether it would look any
 // different from another: only the villain's pixel position and pose move.
-export const sceneKey = (percent: number, isLanded: boolean): string => {
-  if (isLanded) return 'landed'
-  const { x, y } = villainAt(percent / 100)
-  return `${x},${y}`
+export const sceneKey = (percent: number, isLanded: boolean, doors: string): string => {
+  const at = isLanded ? 'landed' : (({ x, y }) => `${x},${y}`)(villainAt(percent / 100))
+  return `${at}|${doors}`
 }
 
-export const buildScene = (percent: number, t = 0, isLanded = false): string => {
+export const buildScene = (percent: number, t = 0, isLanded = false, doors: Doors = { isBlown: false }): string => {
   cached ??= buildStatic()
   const s = cached
   const { x, y } = villainAt(percent / 100)
@@ -169,6 +190,10 @@ export const buildScene = (percent: number, t = 0, isLanded = false): string => 
   .of1 { animation-delay: -${(t % 4).toFixed(2)}s; }
   .of2 { animation-delay: -${((3 + t) % 4).toFixed(2)}s; }
   @keyframes bite { 0% { opacity: 1 } 75% { opacity: 0 } 100% { opacity: 0 } }
+  .bx { opacity: 0; animation: blast ${BLAST_SECONDS}s step-end 1 forwards; }
+  @keyframes blast { 0% { opacity: 1 } ${100 / BLAST_FRAMES}% { opacity: 0 } 100% { opacity: 0 } }
+  .soot { animation: soot 6s steps(12) infinite; }
+  @keyframes soot { 0% { transform: translateY(0); opacity: 0.9 } 100% { transform: translateY(-24px); opacity: 0 } }
   @keyframes daze { 0% { opacity: 1 } 50% { opacity: 0 } 100% { opacity: 0 } }
   .sn { animation-name: drop; animation-iteration-count: infinite; animation-timing-function: steps(128); }
   @keyframes drop { from { transform: translate(0, var(--top)) } to { transform: translate(var(--d), var(--bot)) } }
@@ -182,6 +207,7 @@ ${s.sky}
 <g class="near">${tiled(s.near, -EXTRA, 512)}</g>
 ${tiled(s.street, -EXTRA, 256)}
 ${s.fore}
+${doorsLayer(doors, t)}
 <g transform="translate(${OFFICER_AT.x} ${OFFICER_AT.y})"><g class="of of1">${officerPaths[0]}</g><g class="of of2">${officerPaths[1]}</g></g>
 ${villain}
 ${snowAt(t)}
