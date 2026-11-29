@@ -96,7 +96,7 @@ export const register: Register = on => {
     await update($, boom, v => ({ ...v, settledId: v.id }))
     await $.command.register({
       name: 'yippee',
-      description: 'Show how full the context window is; /yippee demo plays the fall, /yippee boom blows the doors, /yippee reset puts it all back',
+      description: 'Show how full the context window is; /yippee on restores the look, demo plays the fall, boom blows the doors, reset puts it all back',
     })
 
     const set = await $.theme.set(LOOK)
@@ -120,6 +120,12 @@ export const register: Register = on => {
       await update($, boom, v => ({ ...v, isBlown: false, settledId: v.id }))
 
       return { text: 'Back on his feet, at your real context fill, and the lobby doors are rebuilt.' }
+    }
+    if (arg === 'on') {
+      // Another theme (a /custom-theme pick, say) replaces this look; this puts it back.
+      const set = await $.theme.set(LOOK)
+
+      return { text: set.isDrawn ? 'Long Way Down is back on: tower, villain and all.' : `Long Way Down's look is set, but this window doesn't draw themes: ${set.reason}` }
     }
     if (arg === 'boom') {
       await blast($)
