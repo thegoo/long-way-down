@@ -33,6 +33,10 @@ marketplace** with `thegoo/long-way-down`, then **Add plugin**.
 The backdrop draws in the desktop and mobile apps; the terminal shows no
 backdrop.
 
+A session shows one theme at a time. If you pick a built-in theme with
+`/custom-theme`, it replaces this one each turn: run `/custom-theme off`, then
+`/yippee on`.
+
 ## What it does
 
 - **The fall.** His height follows the square of your context fill, so he drops
@@ -56,6 +60,7 @@ backdrop.
 | Command | What it does |
 | --- | --- |
 | `/yippee` | Shows how full the context window is |
+| `/yippee on` | Puts the Long Way Down look back after another theme replaced it |
 | `/yippee demo` | Plays the whole fall in 20 seconds; he stays down when he lands |
 | `/yippee boom` | Blows the lobby doors out, no merge needed |
 | `/yippee reset` | Stands him back up at your real context fill and rebuilds the doors |
